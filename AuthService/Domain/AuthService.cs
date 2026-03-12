@@ -9,6 +9,11 @@ namespace AuthService.Domain;
 
 public class AuthService
 {
+    private const string RoleAdmin = "ADMIN";
+    private const string RoleSalesman = "SALESMAN";
+    private const string RoleUser = "USER";
+    private const string UserAdmin = "admin";
+    
     private readonly IInsuranceAgents agents;
     private readonly AppSettings appSettings;
 
@@ -37,6 +42,12 @@ public class AuthService
             return null;
         }
 
+        var isAdmin = login == UserAdmin;
+        var roles = isAdmin 
+            ? new[] { RoleAdmin } 
+            : new[] { RoleSalesman, RoleUser };
+        var userType = isAdmin ? RoleAdmin : RoleSalesman;
+
         var tokenHandler = new JwtSecurityTokenHandler();
         var key = Encoding.ASCII.GetBytes(appSettings.Secret);
         var tokenDescriptor = new SecurityTokenDescriptor
@@ -45,10 +56,9 @@ public class AuthService
             {
                 new("sub", agent.Login),
                 new Claim(ClaimTypes.Name, agent.Login),
-                new Claim(ClaimTypes.Role, "SALESMAN"),
-                new Claim(ClaimTypes.Role, "USER"),
+                new Claim(ClaimTypes.Role, userType),
                 new Claim("avatar", agent.Avatar),
-                new Claim("userType", "SALESMAN")
+                new Claim("userType", userType)
             }),
             Expires = DateTime.UtcNow.AddDays(7),
             SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key),
@@ -60,9 +70,9 @@ public class AuthService
         (
             tokenHandler.WriteToken(token),
             agent.Login,
-            new []{ "SALESMAN", "USER" },
+            roles,
             agent.Avatar,
-            "SALESMAN",
+            userType,
             tokenDescriptor.Expires!.Value
         );
     }
